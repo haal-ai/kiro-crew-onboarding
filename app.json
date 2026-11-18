@@ -1,0 +1,63 @@
+{
+  "name": "onboarding",
+  "displayName": "Solution Onboarding",
+  "version": "0.1.2",
+  "description": "Evidence-backed solution onboarding, graph exploration and generated knowledge. v0.1.0 proof of concept; requires further work before deployment and maintenance.",
+  "author": "Kiro Crew Maintainers",
+  "tags": [
+    "onboarding",
+    "evidence",
+    "graphs",
+    "knowledge"
+  ],
+  "permissions": {
+    "api": [
+      "/api/apps/onboarding",
+      "/api/apps/onboarding/*"
+    ],
+    "mcpTools": [],
+    "network": true,
+    "storage": true,
+    "spawn": true,
+    "cron": true
+  },
+  "backend": {
+    "hooks": {
+      "routes": "backend.routes:register_routes"
+    }
+  },
+  "ui": {
+    "entry": "v2.mjs",
+    "pages": [
+      {
+        "route": "/onboarding",
+        "label": "Onboarding"
+      }
+    ]
+  },
+  "agents": [
+    "agents/onboarding-analyst.json"
+  ],
+  "skills": [
+    "skills/onboarding",
+    "skills/history-exploration",
+    "skills/handle-need",
+    "skills/code-architecture",
+    "skills/coding-practices",
+    "skills/knowledge-risk",
+    "skills/document-glossary",
+    "skills/specification-check"
+  ],
+  "setup": {
+    "onInstall": "scripts/install.sh"
+  },
+  "mcpServers": {
+    "onboarding": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "exec \"$HOME/.kiro/crew/apps/onboarding/scripts/mcp.sh\""
+      ]
+    }
+  }
+}

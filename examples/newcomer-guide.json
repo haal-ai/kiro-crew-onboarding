@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "sections": [
+    {
+      "title": "Synthetic example: what is this system for?",
+      "text": "This fictional document service accepts a document, checks its format, and stores an approved result. It is an authoring example, not evidence about any deployed system.",
+      "claim_ids": [
+        "example:purpose"
+      ]
+    },
+    {
+      "title": "One example journey",
+      "text": "A user submits a document to the example intake component. The example validator returns a result. Bind each statement to actual reviewed job claims before publication.",
+      "claim_ids": [
+        "example:flow"
+      ]
+    }
+  ],
+  "glossary": [
+    {
+      "title": "Intake",
+      "text": "The fictional component that receives a document in this example.",
+      "claim_ids": [
+        "example:purpose"
+      ]
+    }
+  ],
+  "claim_sha256": {
+    "example:purpose": "REPLACE_WITH_REVIEWED_JOB_CLAIM_IDENTITY",
+    "example:flow": "REPLACE_WITH_REVIEWED_JOB_CLAIM_IDENTITY"
+  }
+}
