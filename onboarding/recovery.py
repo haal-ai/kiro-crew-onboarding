@@ -1,4 +1,5 @@
 """Recover only native app-owned task identities; never invent completion."""
+from . import native_runs
 import json
 import os
 import re
@@ -11,8 +12,9 @@ def find_run(data,job_id,task):
     root,_=jobs.job_root(data,job_id)
     if not re.fullmatch('[a-z0-9_]+',task['name']) or read(root/'control/tasks'/(task['name']+'.json'))!=task:raise ValueError('Recovery requires the exact saved task')
     if Path(task['output']).parent!=root/'proposals':raise ValueError('Recovery task is outside this job')
-    receipt=root/'control/agent-runs'/(task['name']+'.json')
+    receipt=native_runs.receipt(root,task['name'])
     if receipt.exists():
+        if native_runs.is_historical(root,receipt):return {'spawn_id':None}
         if read(receipt)['task_sha256']!=digest((root/'control/tasks'/(task['name']+'.json')).read_bytes()):raise ValueError('Recovery receipt names a different task revision')
         return {'spawn_id':read(receipt)['spawn_id']}
     home=Path(os.environ.get('KIROCREW_HOME',str(Path.home()/'.kiro/crew')))/'subagents';matches=[]

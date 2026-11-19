@@ -2,12 +2,15 @@
 from pathlib import Path
 import networkx as nx
 from . import jobs
+from .data_binding import resolve_data_root, require_unpaused
 from .common import digest,read
 from .graphlib.store import GraphStore,qualified
 from .graphlib import query
 
 
 def mcp_dispatch(name,arguments,data_dir):
+    require_unpaused()
+    data_dir=resolve_data_root(data_dir)
     a=dict(arguments);root,job=jobs.knowledge_root(Path(data_dir),a.pop('job_id'))
     if name=='code_architecture' and a.get('view') in ('dfd-status','dfd'):
         from . import dfd_access

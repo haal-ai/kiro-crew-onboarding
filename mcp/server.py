@@ -8,12 +8,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from mcp.server.fastmcp import FastMCP
 from onboarding.service import mcp_dispatch
+from onboarding.data_binding import resolve_data_root, require_unpaused
 
 mcp = FastMCP("onboarding")
-DATA = Path(os.environ.get("ONBOARDING_DATA_DIR", ROOT / "data"))
+DATA = resolve_data_root()
 
 
 def dispatch(name: str, **arguments):
+    require_unpaused()
     from onboarding.query_receipts import record
     try:
         result=mcp_dispatch(name, arguments, data_dir=DATA)

@@ -11,7 +11,11 @@ def guarded(fn):
         if request.get('user') is None: return web.json_response({'error':'unauthorized'},status=401)
         if getattr(runtime,'RECOVERY_TASK',None) is None:
             runtime.RECOVERY_TASK=asyncio.get_running_loop().create_task(runtime.recover_v2(ctx))
-        try: return await fn(request,ctx)
+        try:
+            runtime.resolve_data_root(ctx.data_dir)
+            if runtime.paused() and (request.method!='GET' or fn.__name__ not in ('health','listing','get','artifact')):
+                runtime.require_unpaused()
+            return await fn(request,ctx)
         except runtime.RuntimeSetupError as exc: return web.json_response({'error':str(exc),'setup_required':True},status=503)
         except Exception as exc: return web.json_response({'error':str(exc)},status=400)
     return handler
@@ -61,7 +65,7 @@ async def updates(request,ctx):
     if not enabled:await runtime.call(ctx,'update_schedule',{'job_id':job_id,'value':saved})
     if enabled:
         await runtime.call(ctx,'update_trigger_setup',{'job_id':job_id})
-        arguments=dict(name=name,message=json.dumps(dict(job_id=job_id,data_dir=str(ctx.data_dir),gateway_url=str(request.url.origin()))),cron_expr=expr,timezone=zone,script=str(runtime.ROOT/'scripts/scheduled_refresh.py')+':run',silent=True,persistent_session=False,enabled=True,timeout=90,timeout_secs=120)
+        arguments=dict(name=name,message=json.dumps(dict(job_id=job_id,data_dir=str(runtime.resolve_data_root(ctx.data_dir)),gateway_url=str(request.url.origin()))),cron_expr=expr,timezone=zone,script=str(runtime.ROOT/'scripts/scheduled_refresh.py')+':run',silent=True,persistent_session=False,enabled=True,timeout=90,timeout_secs=120)
         if existing:
             arguments.pop('enabled')
             result=await cron.update_job_async(existing.id,**arguments)

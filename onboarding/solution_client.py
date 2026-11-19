@@ -7,11 +7,12 @@ import requests
 from . import jobs
 from .common import read,digest
 from .service import mcp_dispatch
+from .data_binding import resolve_data_root, require_unpaused
 
 
 class SolutionClient:
     def __init__(self,data_dir,job_id,gateway_url='http://localhost:5476',solution_name=''):
-        self.data=Path(data_dir);self.job_id=job_id
+        self.data=resolve_data_root(data_dir);self.job_id=job_id
         self.app_root=Path(__file__).resolve().parents[1]
         self.binding_root,self.job=jobs.job_root(self.data,job_id)
         self.name=solution_name or self.job['name'];self.gateway=gateway_url.rstrip('/')
@@ -40,6 +41,7 @@ class SolutionClient:
 
     def history_graph(self):
         """Independent frozen NetworkX copy plus its authoritative snapshot hash."""
+        require_unpaused()
         path=self.root/'history/need-change.json';content=path.read_bytes()
         import json
         graph=nx.node_link_graph(json.loads(content),edges='edges')
@@ -55,6 +57,7 @@ class SolutionClient:
 
     def code_dfd_graph(self):
         """Independent frozen full graph for custom traversal; requires opt-in and publication."""
+        require_unpaused()
         from .dfd_access import status
         from .common import contained
         root,job=jobs.knowledge_root(self.data,self.job_id);state=status(root,job)
@@ -67,6 +70,7 @@ class SolutionClient:
         return nx.freeze(graph),digest(content)
 
     def assess_change(self,change_id,evidence_sha256,change_type,summary,rationale,citations):
+        require_unpaused()
         from .change_enrichment import save_assessment
         return save_assessment(self.root,change_id,evidence_sha256,change_type,summary,rationale,citations)
 
@@ -88,6 +92,7 @@ class SolutionClient:
 
     def _gateway(self,operation,**arguments):
         """Native app-secret exchange; no dashboard credential or credential export."""
+        require_unpaused()
         from .agent_access import credential_path
         secret=self.app_root/'.app_secret';scope=credential_path(self.binding_root)
         if not secret.is_file() or not scope.is_file():raise RuntimeError('Export Agent access from the enabled installed app first')

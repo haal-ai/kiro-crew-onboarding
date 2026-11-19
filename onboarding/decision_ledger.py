@@ -1,4 +1,5 @@
 """Stable evidence-bound review decisions; disagreement never silently flips a verdict."""
+from . import native_runs
 import json
 from pathlib import Path
 from .common import read, write, digest, contained
@@ -67,7 +68,7 @@ def observations(root,store):
             except KeyError:return
         else:return
         obs=dict(kind=kind,id=identifier,fingerprint=signature,context_sha256=context,verdict=row['verdict'],reason=row['reason'],task=name,transport=proofs[name],source_snapshot_sha256=sig,contract_sha256=contract()['sha256'],compatible_legacy_contract=adopted and task.get('analysis_contract')!=contract())
-        run=root/'control/agent-runs'/(name+'.json');obs['recorded_at']=read(run).get('recorded_at','') if run.exists() else ''
+        run=native_runs.receipt(root,name);obs['recorded_at']=read(run).get('recorded_at','') if run.exists() else ''
         obs['observation_id']=identity(obs)
         if obs['observation_id'] not in seen:rows.append(obs);seen.add(obs['observation_id'])
     plan_path=root/'control/semantic-review-plan.json'
@@ -93,7 +94,7 @@ def observations(root,store):
     manifest=root/'control/semantic-review-tasks.json'
     if manifest.exists():
         for task in read(manifest):
-            state_path=root/'control/agent-runs'/(task['name']+'.json')
+            state_path=native_runs.receipt(root,task['name'])
             if not state_path.exists() or read(state_path).get('state')!='completed':continue
             packet=read(bound_input(root,task,0));value=read(task['output']);expected={(i['kind'],i['id']):i for i in packet['items']}
             if value['snapshot_sha256']!=packet['snapshot_sha256']:raise ValueError('Review output snapshot changed')

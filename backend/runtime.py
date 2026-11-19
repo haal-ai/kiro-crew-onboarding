@@ -7,6 +7,13 @@ import subprocess
 import sys
 import shlex
 import time
+if __package__ == 'backend':
+    from onboarding import native_runs
+    from onboarding.data_binding import resolve_data_root, paused, adopted_root, require_unpaused
+else:
+    # The host loads each app in its own namespace without changing sys.path.
+    from ..onboarding import native_runs
+    from ..onboarding.data_binding import resolve_data_root, paused, adopted_root, require_unpaused
 
 ROOT=Path(__file__).resolve().parents[1]
 ACTIVE={}
@@ -48,6 +55,9 @@ def prepare_runtime():
 
 
 def call_sync(data,op,args=None,timeout=900):
+    data=resolve_data_root(data)
+    if paused() and op not in ('list','get','artifact'):
+        require_unpaused()
     try:
         prepare_runtime()
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -69,7 +79,7 @@ async def snapshot_target(ctx,job_id):
         import re
         if not re.fullmatch('job_[a-f0-9]{16}',job_id):return False
         if not getattr(ctx,'data_dir',None):return False
-        path=Path(ctx.data_dir)/'jobs'/job_id/'job.json'
+        path=resolve_data_root(ctx.data_dir)/'jobs'/job_id/'job.json'
         if not path.is_file():return False
         return (Path(json.loads(path.read_text())['workspace'])/'control/knowledge-current.json').is_file()
     return await call(ctx,'update_target',{'job_id':job_id}) if await asyncio.to_thread(has_pointer) else job_id
@@ -86,11 +96,18 @@ async def analyze(ctx,job_id,tasks,track_job=True,publish_job_status=False):
             return
         if ctx.spawn is None: raise RuntimeError('App background-agent capability is absent; enable this app with its declared spawn permission.')
         sid=state.get('spawn_id')
+        if not sid:
+            sid=native_runs.recover_dispatch(resolve_data_root(ctx.data_dir),job_id,task)
+            if sid:await call(ctx,'record_run',{'job_id':job_id,'name':task['name'],'spawn_id':sid,'state':'running'})
         if not sid and task['name'].startswith(('need_','code_','history_mcp_')):
             sid=(await call(ctx,'v2_find_run',{'job_id':job_id,'task':task})).get('spawn_id')
         if not sid:
-            sid=await ctx.spawn.run(json.dumps(task), 'onboarding-analyst',silent=True)
-            await call(ctx,'record_run',{'job_id':job_id,'name':task['name'],'spawn_id':sid,'state':'running'})
+            with native_runs.fresh_execution(resolve_data_root(ctx.data_dir),job_id,task) as handoff:
+                handoff.dispatching()
+                sid=await ctx.spawn.run(json.dumps(task), 'onboarding-analyst',silent=True)
+                handoff.accepted(sid)
+                await call(ctx,'record_run',{'job_id':job_id,'name':task['name'],'spawn_id':sid,'state':'running'})
+                handoff.bound()
         if track_job: await call(ctx,'event',{'job_id':job_id,'phase':'analysis','message':'Dispatched '+task['name']+'; spawn '+str(sid),'progress':40})
         # Capacity queues are not analyst execution. Bound both separately.
         queued_deadline=time.monotonic()+ANALYST_QUEUE_SECONDS
@@ -217,6 +234,7 @@ async def _start(ctx,job_id):
 
 
 async def recover(ctx,job):
+    if paused(): return job
     if job.get('status') in ('running','queued') and job['id'] not in ACTIVE:
         # The caller can hold a running snapshot read just before pipeline failure.
         job=await call(ctx,'get',{'job_id':job['id']})
@@ -433,6 +451,8 @@ async def _start_code(ctx,job_id,capability):
 
 async def recover_v2(ctx):
     """Native app reloads lose controllers, not authorisation or durable runs."""
+    # Adopted workflows resume only through an explicit owner action.
+    if adopted_root() is not None: return
     try:
         for identifier in await call(ctx,'update_due'):
             await start_update(ctx,identifier)

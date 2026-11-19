@@ -8,14 +8,17 @@ import shutil
 import uuid
 import zipfile
 from . import jobs
+from .data_binding import is_adopted_workspace, require_unpaused
 from .common import read,write,now
 
 
-def credential_path(root):return root/'control/agent-access.token'
+def credential_path(root):return root/'control'/('current-agent-access.token' if is_adopted_workspace(root) else 'agent-access.token')
+
+def export_folder(root):return root/'outputs'/('agent-access-current' if is_adopted_workspace(root) else 'agent-access')
 
 
 def info(data,job_id):
-    root,_=jobs.job_root(data,job_id);path=root/'outputs/agent-access/access.json'
+    root,_=jobs.job_root(data,job_id);path=export_folder(root)/'access.json'
     return dict(exported=True,**read(path)) if path.exists() else dict(exported=False)
 
 
@@ -67,6 +70,7 @@ def status(data,job_id,request_id,active=False):
 
 
 def export(data,job_id,gateway_url,solution_name=''):
+    require_unpaused()
     from urllib.parse import urlsplit
     parsed=urlsplit(gateway_url)
     if parsed.scheme not in ('http','https') or parsed.hostname not in ('localhost','127.0.0.1','::1') or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ('','/'):
@@ -82,7 +86,7 @@ def export(data,job_id,gateway_url,solution_name=''):
         with token.open('x') as stream:stream.write(secrets.token_urlsafe(36))
     except FileExistsError:pass
     os.chmod(token,0o600)
-    folder=root/'outputs/agent-access';folder.mkdir(parents=True,exist_ok=True)
+    folder=export_folder(root);folder.mkdir(parents=True,exist_ok=True)
     env=dict(ONBOARDING_DATA_DIR=str(Path(data).resolve()),ONBOARDING_JOB_ID=job_id,ONBOARDING_SOLUTION_NAME=name,ONBOARDING_GATEWAY_URL=gateway_url.rstrip('/'))
     # The credential value is never exported. The server reads its app-owned token file locally.
     profile={'mcpServers':{server:dict(command='bash',args=[str(app/'scripts/solution-mcp.sh')],env=env)}}

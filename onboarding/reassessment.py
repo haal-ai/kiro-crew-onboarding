@@ -1,4 +1,5 @@
 """Audited same-job reassessment bound to unfinished or independently flagged extraction."""
+from . import native_runs
 from pathlib import Path
 from . import jobs
 from .common import read,write,digest,now
@@ -30,7 +31,7 @@ def prepare(data,job_id,claim_ids=None,reason=None,task_names=None,defect_ids=No
         if not task['name'].startswith(('intended_','repo_')): continue
         output=Path(task['output']);origin='completed-proposal'
         if not output.exists():
-            spec=task.get('completion_projection');run_path=root/'control/agent-runs'/(task['name']+'.json')
+            spec=task.get('completion_projection');run_path=native_runs.receipt(root,task['name'])
             if not spec or not run_path.exists() or not jobs.cancelled_run(root,read(run_path)['spawn_id']): continue
             output=Path(spec['preimage'])
             if digest(output.read_bytes())!=task['input_hashes'].get(str(output)): raise ValueError('Cancelled extraction preimage changed')
@@ -43,7 +44,7 @@ def prepare(data,job_id,claim_ids=None,reason=None,task_names=None,defect_ids=No
     if not selected: raise ValueError('No incomplete or independently flagged extraction to reassess')
     if requested-{c['id'] for t in selected for c in proposal_values[t['name']].get('claims',[])}: raise ValueError('Flagged claim has no extraction owner')
     # A stopped job can still have a live analyst after an external interruption.
-    for receipt in (root/'control/agent-runs').glob('*.json'):
+    for receipt in native_runs.receipts(root):
         run=read(receipt)
         if run['state']!='running': continue
         import os

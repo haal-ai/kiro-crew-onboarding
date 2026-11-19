@@ -1,7 +1,7 @@
 {
   "name": "onboarding",
   "displayName": "Solution Onboarding",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Evidence-backed solution onboarding, graph exploration and generated knowledge. v0.1.0 proof of concept; requires further work before deployment and maintenance.",
   "author": "Kiro Crew Maintainers",
   "tags": [

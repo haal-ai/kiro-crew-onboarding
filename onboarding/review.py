@@ -1,4 +1,5 @@
 """Independent semantic review is a required, evidence-bound acceptance gate."""
+from . import native_runs
 import re
 import json
 import os
@@ -14,7 +15,7 @@ def record_run(data,job_id,name,spawn_id,state):
     output=contained(root,task['output'])
     receipt={'spawn_id':spawn_id,'state':state,'task_sha256':digest(task_path.read_bytes()),'recorded_at':now()}
     if state=='completed': receipt['output_sha256']=digest(output.read_bytes())
-    write(root/'control/agent-runs'/(name+'.json'),receipt)
+    write(native_runs.receipt(root,name,write=True),receipt)
     return receipt
 
 
@@ -26,20 +27,23 @@ def task_state(data,job_id,output):
         return scoped_state(data,job_id,read(task_path))
     result={'ready':False,'completed':False}
     if path.is_file():
-        try: read(path);result['ready']=True
-        except ValueError: pass
-    name=path.stem;receipt_path=root/'control/agent-runs'/(name+'.json');task_path=root/'control/tasks'/(name+'.json')
+        try:read(path);result['ready']=True
+        except ValueError:pass
+    name=path.stem;receipt_path=native_runs.receipt(root,name);task_path=root/'control/tasks'/(name+'.json')
     if receipt_path.is_file() and task_path.is_file():
         receipt=read(receipt_path)
         if receipt['task_sha256']==digest(task_path.read_bytes()):
-            result['spawn_id']=receipt['spawn_id']
-            result['completed']=bool(result['ready'] and receipt['state']=='completed' and receipt.get('output_sha256')==digest(path.read_bytes()))
-            if result['completed']:
+            completed=bool(result['ready'] and receipt['state']=='completed' and receipt.get('output_sha256')==digest(path.read_bytes()))
+            if completed:
                 for source,signature in read(task_path).get('input_hashes',{}).items():
-                    if not Path(source).is_file() or digest(Path(source).read_bytes())!=signature:
-                        raise ValueError('Completed task input changed: '+name)
+                    if not Path(source).is_file() or digest(Path(source).read_bytes())!=signature:raise ValueError('Completed task input changed: '+name)
+            if native_runs.is_historical(root,receipt_path):
+                if not completed:return dict(ready=False,completed=False,historical_unverified=True)
+                home=Path(os.environ.get('KIROCREW_HOME',str(Path.home()/'.kiro/crew')))/'subagents'
+                if not native_runs.historical_completion(root,read(task_path),receipt['spawn_id'],home/receipt['spawn_id']/'state.json'):
+                    return dict(ready=False,completed=False,historical_unverified=True)
+            result.update(spawn_id=receipt['spawn_id'],completed=completed)
     return result
-
 
 
 def review_items(root,store):
@@ -95,13 +99,14 @@ def review_tasks(data,job_id):
 
 def attest_review_transport(root,task,spawn_home=None,allow_archived_inputs=False):
     root=Path(root);receipt=read(root/'control/result-ingest'/(task['name']+'.json'))
-    run=read(root/'control/agent-runs'/(task['name']+'.json'))
+    run=read(native_runs.receipt(root,task['name']))
     if receipt.get('contract')!='completed-spawn-result-v1' or receipt['spawn_id']!=run['spawn_id']:
         raise ValueError('Review transport identity is unverified')
     home=Path(spawn_home) if spawn_home else Path(os.environ.get('KIROCREW_HOME',str(Path.home()/'.kiro/crew')))/'subagents'
     directory=home/receipt['spawn_id'];state=read(directory/'state.json')
-    if not state.get('result_complete') or state.get('error') or state.get('error_code') or state.get('app')!='onboarding' or state.get('agent')!='onboarding-analyst' or json.loads(state['task'])!=task:
+    if not state.get('result_complete') or state.get('error') or state.get('error_code') or json.loads(state['task'])!=task:
         raise ValueError('Review transport belongs to another or incomplete task')
+    native_runs.validate_owner(root,task,receipt['spawn_id'],directory/'state.json',allow_archived_inputs=allow_archived_inputs)
     if digest(json.dumps(task,sort_keys=True).encode())!=receipt['task_sha256'] or digest((directory/'result.txt').read_bytes())!=receipt['result_sha256'] or digest(Path(task['output']).read_bytes())!=receipt['output_sha256']:
         raise ValueError('Review transport bytes changed')
     for path,signature in task['input_hashes'].items():

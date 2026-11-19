@@ -1,4 +1,5 @@
 """Reuse completed per-comparison decisions only on the exact primary snapshot."""
+from . import native_runs
 from pathlib import Path
 from . import review,jobs
 from .common import read,write,digest
@@ -7,7 +8,7 @@ from .analysis_contract import contract
 
 def _validate(root,task,signature,capture):
     if task.get('analysis_contract')!=contract() or not task['name'].startswith('resolutions_'):return None
-    run_path=root/'control/agent-runs'/(task['name']+'.json')
+    run_path=native_runs.receipt(root,task['name'])
     if not run_path.exists():return None
     run=read(run_path)
     if run.get('state')!='completed':return None

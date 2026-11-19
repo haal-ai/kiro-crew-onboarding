@@ -102,3 +102,7 @@ Keep runtime `data/`, browser profiles, account databases, and generated evidenc
 
 The release process publishes reviewed file snapshots with independent distribution history.
 Only `latest` and `next` are maintained release branches. Do not mirror development history or private configuration into a distribution repository.
+
+## Previous identity adoption
+
+See [the active-data adoption procedure](docs/legacy-data-adoption.md) before replacing a previous app identity. It preserves original evidence paths and historical receipts, starts paused, and requires normal owner approval for new permissions and solution access.

@@ -1,4 +1,5 @@
 """Bounded repairs target only proposals flagged by deterministic/semantic checks."""
+from . import native_runs
 import copy
 import re
 from . import jobs,model,review,practices
@@ -159,7 +160,7 @@ def bounded_metadata(original,replacement,flags):
 def completed_repair(root,task,path,original):
     """Bind completion to original inputs, including a retained pre-write image."""
     task_path=root/'control/tasks'/(task['name']+'.json')
-    saved=read(task_path);receipt=read(root/'control/agent-runs'/(task['name']+'.json'))
+    saved=read(task_path);receipt=read(native_runs.receipt(root,task['name']))
     if saved!=task or receipt['task_sha256']!=digest(task_path.read_bytes()) or receipt['state']!='completed' or receipt.get('output_sha256')!=digest(contained(root,task['output']).read_bytes()):
         raise ValueError('Repair lacks completed background-agent evidence')
     for source,signature in saved.get('input_hashes',{}).items():
