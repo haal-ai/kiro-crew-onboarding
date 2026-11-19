@@ -1,4 +1,5 @@
 """Retain completed comparison evidence and revise only affected dependencies."""
+from . import native_runs
 import copy
 from pathlib import Path
 from . import jobs, review
@@ -31,7 +32,7 @@ def checkpoint(root):
     if resolutions.exists(): tasks+=read(resolutions)
     receipts=[]
     for task in tasks:
-        run=read(root/'control/agent-runs'/(task['name']+'.json'))
+        run=read(native_runs.receipt(root,task['name']))
         if run['state']!='completed' or run['task_sha256']!=digest((root/'control/tasks'/(task['name']+'.json')).read_bytes()) or run['output_sha256']!=digest(Path(task['output']).read_bytes()):
             raise ValueError('Dependency reuse requires completed original task: '+task['name'])
         inputs={}

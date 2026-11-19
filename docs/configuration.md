@@ -18,7 +18,7 @@ The normal MCP launcher derives the installed app directory. It does not require
 
 This release uses app identity `onboarding`. An installation with a different app identity is a migration, rather than an ordinary update. The app identity determines its install directory, native data location, API namespace, MCP registration, and permission grants.
 
-Before migration, stop or complete active work and back up the old app state through the approved host workflow. Preserve jobs, immutable captures, review journals, pinned repositories, schedules, solution bindings, and authorized private configuration. The administrator must migrate the runtime state, register the new MCP/app permissions through the host's normal trust flow, and verify access before retiring the old installation. Recreate or reauthorize solution bindings when required. Do not copy credentials or host grants between app identities by hand. Keep the old installation recoverable until job history, read access, resume behavior, and scheduled updates are verified.
+Use the explicit private active-data binding in [Adopt a previous workflow data store](legacy-data-adoption.md). Start in paused mode. Verify the original job paths and evidence hashes, disable the previous identity through normal owner controls, and pin the historical completion and inactive-owner proof. Do not move hashed workspaces or copy credentials, host grants, or protected schedules. The new app uses fresh native permissions and solution access. After acceptance, manual work can resume under the new identity. The original data folder remains the active store and must not be purged.
 
 ## Development and verification
 

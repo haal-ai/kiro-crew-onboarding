@@ -19,7 +19,8 @@ def collect(root, task, spawn_id, spawn_home=None, replay=False):
     state = read(run/'state.json')
     if not state.get('result_complete'): return False
     if state.get('error') or state.get('error_code'): raise ValueError('Analyst run failed; result not accepted')
-    if state.get('app')!='onboarding' or state.get('agent')!='onboarding-analyst': raise ValueError('Result belongs to a different app or analyst')
+    from .native_runs import validate_owner
+    validate_owner(root,task,spawn_id,run/'state.json')
     if json.loads(state['task']) != task: raise ValueError('Result belongs to a different task revision')
     for path, signature in task['input_hashes'].items():
         if digest(Path(path).read_bytes()) != signature: raise ValueError('Task inputs changed during analysis')

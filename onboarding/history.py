@@ -1,4 +1,5 @@
 """Git-history-first knowledge: merged need -> changed files, never causality."""
+from . import native_runs
 import calendar
 from collections import Counter,defaultdict
 from concurrent.futures import ThreadPoolExecutor,as_completed
@@ -147,7 +148,7 @@ def _build(data,job_id):
         from .change_enrichment import enrich
         enrich(root,graph,actual)
         return dict(saved,snapshot_sha256=actual)  # Never silently rebuild under existing dossiers.
-    if any(read(p).get('state')=='running' for p in (root/'control/agent-runs').glob('*.json')):
+    if any(read(p).get('state')=='running' for p in native_runs.receipts(root)):
         raise ValueError('Finish or explicitly cancel the existing analyst runs before resuming an incomplete history snapshot')
     incremental=read(root/'history/incremental.json') if (root/'history/incremental.json').exists() else None
     api=GitHub(root);fragments=[];gaps=[];jira=Jira(root,config.get('jira_base',''));jira_lock=threading.Lock()

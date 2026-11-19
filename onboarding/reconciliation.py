@@ -1,4 +1,5 @@
 """Bounded, resumable reconciliation with immutable primary checkpoints."""
+from . import native_runs
 import copy
 from pathlib import Path
 from . import jobs, review
@@ -23,7 +24,7 @@ def tasks(root, template, dependency_checkpoint=None):
     jobs.replace_input(root,checkpoint,read(root/'graph/candidate.json'))
     store=GraphStore(checkpoint)
     originals=[]
-    old=root/'control/agent-runs/reconciliation.json'
+    old=native_runs.receipt(root,'reconciliation')
     if old.exists():
         receipt=read(old);sid=receipt['spawn_id']
         import os

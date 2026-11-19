@@ -1,4 +1,5 @@
 """Audited primary overlays: native originals and acceptance gates stay intact."""
+from . import native_runs
 import copy
 import json
 from pathlib import Path
@@ -7,7 +8,7 @@ from .common import read, write, digest, contained
 
 
 def _native(root, task):
-    run=read(root/'control/agent-runs'/(task['name']+'.json'))
+    run=read(native_runs.receipt(root,task['name']))
     signature=digest(Path(task['output']).read_bytes())
     if run['state']!='completed' or run.get('output_sha256')!=signature or run['task_sha256']!=digest((root/'control/tasks'/(task['name']+'.json')).read_bytes()):
         raise ValueError('Assembly requires completed unchanged native evidence')

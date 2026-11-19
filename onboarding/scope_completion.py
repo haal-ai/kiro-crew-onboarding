@@ -1,4 +1,5 @@
 """Parallel closure of explicitly recorded extraction gaps; no synthetic acceptance."""
+from . import native_runs
 import copy
 from pathlib import Path
 from . import jobs,review
@@ -23,7 +24,7 @@ def prepare(data,job_id,task_name,reason):
         previous_packet=read(original['inputs'][0]);prior_scopes=metadata.get('completion_evidence',{}).get('scope_batches',[])
         if not any(scope.get('closed') is True for scope in prior_scopes) or gaps==previous_packet['recorded_gaps']:
             raise ValueError('Unchanged scope reassessment is not permitted; no closed scope progress')
-    for receipt_path in (root/'control/agent-runs').glob('*.json'):
+    for receipt_path in native_runs.receipts(root):
         run=read(receipt_path)
         if run['state']!='running' or jobs.cancelled_run(root,run['spawn_id']): continue
         import os
@@ -84,12 +85,12 @@ def assemble(data,job_id,name):
     if not check['passed']: raise ValueError('Combined scoped extraction failed exact-source verification')
     write(task['output'],projected)
     receipt={'contract':'completed-scope-batches-v1','state':'completed','task_sha256':digest((root/'control/tasks'/(name+'.json')).read_bytes()),'output_sha256':digest(Path(task['output']).read_bytes()),'batches':proof,'recorded_at':now(),'scope_complete':complete,'counter_verification':check,'projection':projection}
-    write(root/'control/agent-runs'/(name+'.json'),receipt);write(root/'outputs/scope-completion.json',receipt)
+    write(native_runs.receipt(root,name,write=True),receipt);write(root/'outputs/scope-completion.json',receipt)
     return {'completed_batches':len(proof),'scope_complete':complete,'remaining_gaps':remaining,'verified_citations':check['verified_citations']}
 
 
 def task_state(data,job_id,task):
-    root,_=jobs.job_root(data,job_id);output=Path(task['output']);receipt_path=root/'control/agent-runs'/(task['name']+'.json')
+    root,_=jobs.job_root(data,job_id);output=Path(task['output']);receipt_path=native_runs.receipt(root,task['name'])
     state={'ready':output.is_file(),'completed':False}
     if not output.is_file() or not receipt_path.is_file():return state
     receipt=read(receipt_path)

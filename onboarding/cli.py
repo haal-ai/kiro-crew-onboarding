@@ -3,12 +3,14 @@ import json
 import sys
 from pathlib import Path
 from .common import write,digest
+from .data_binding import resolve_data_root, paused, require_unpaused
 
 
 def dispatch(op, args):
     from . import jobs, runner
     from .published import present, artifact_path
-    data=Path(args.pop('data_dir'))
+    data=resolve_data_root(args.pop('data_dir'))
+    if paused() and op not in ('list','get','artifact'): require_unpaused()
     if op.startswith('knowledge_review_'):
         from . import knowledge_review
         return getattr(knowledge_review,op.removeprefix('knowledge_review_'))(data,**args)
@@ -212,7 +214,7 @@ def dispatch(op, args):
                 state=task_state(data,**args)
         return state
     if op=='artifact':
-        root,_=(jobs.job_root if args['path'].startswith('outputs/agent-access/') else jobs.knowledge_root)(data,args['job_id'])
+        root,_=(jobs.job_root if args['path'].startswith(('outputs/agent-access/','outputs/agent-access-current/')) else jobs.knowledge_root)(data,args['job_id'])
         return {'path':str(artifact_path(root,args['path']))}
     if op=='mcp':
         from .service import mcp_dispatch
