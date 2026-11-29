@@ -1,0 +1,10 @@
+{
+  "name": "Presentation Forge",
+  "boundary": "The Presentation Forge Kiro Crew app in haal-ai/kiro-crew-presentation-forge (backend, UI, slide generation and narration). Kiro Crew host APIs and third-party packages are external context, not in scope.",
+  "sources": [
+    {
+      "type": "git",
+      "location": "https://github.com/haal-ai/kiro-crew-presentation-forge"
+    }
+  ]
+}
